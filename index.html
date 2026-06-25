@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>KZ Realty — Цены на жильё в Казахстане</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --terracotta: #C0603A;
+      --terracotta-light: #F5E8E2;
+      --blue: #4A6FA5;
+      --blue-light: #E3EAF4;
+      --ochre: #B08B3A;
+      --ochre-light: #F5EDD8;
+      --bg: #F7F4F0;
+      --bg-card: #FFFFFF;
+      --text-primary: #1A1A1A;
+      --text-secondary: #6B6460;
+      --border: rgba(0,0,0,0.08);
+      --radius: 14px;
+      --positive: #2D7D4F;
+      --negative: #C0603A;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      color: var(--text-primary);
+    }
+
+    #root { max-width: 430px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Header */
+    .app-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px 12px;
+      padding-top: calc(16px + env(safe-area-inset-top));
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .app-header h1 {
+      font-family: 'Fraunces', serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .app-header .subtitle {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px 4px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--text-primary);
+    }
+
+    /* Main */
+    .main { flex: 1; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
+
+    /* Segment pills */
+    .seg-pills { display: flex; gap: 8px; margin-bottom: 16px; }
+    .seg-pill {
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1.5px solid transparent;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+    .seg-pill.active-new { background: var(--terracotta-light); color: var(--terracotta); border-color: var(--terracotta); }
+    .seg-pill.active-sec { background: var(--blue-light); color: var(--blue); border-color: var(--blue); }
+    .seg-pill.active-rent { background: var(--ochre-light); color: var(--ochre); border-color: var(--ochre); }
+
+    /* Ticker */
+    .ticker-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .ticker-label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .ticker-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 38px;
+      font-weight: 500;
+      line-height: 1.1;
+      margin: 4px 0;
+    }
+    .ticker-price.clr-new { color: var(--terracotta); }
+    .ticker-price.clr-sec { color: var(--blue); }
+    .ticker-price.clr-rent { color: var(--ochre); }
+    .ticker-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .badge.pos { background: #E6F4EC; color: var(--positive); }
+    .badge.neg { background: #FAE8E3; color: var(--negative); }
+    .badge-label { font-family: 'Inter', sans-serif; font-size: 11px; color: var(--text-secondary); }
+
+    /* Chart card */
+    .chart-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .chart-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .chart-wrap { position: relative; height: 180px; }
+
+    /* Compare card */
+    .compare-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .compare-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .compare-row:last-child { border-bottom: none; }
+    .compare-seg { display: flex; align-items: center; gap: 8px; }
+    .seg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .seg-name { font-size: 14px; }
+    .compare-val { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; }
+    .compare-chg { font-size: 12px; font-weight: 500; }
+    .compare-chg.pos { color: var(--positive); }
+    .compare-chg.neg { color: var(--negative); }
+
+    /* City cards */
+    .city-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .city-row:last-child { border-bottom: none; }
+    .city-rank { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-secondary); width: 20px; flex-shrink: 0; }
+    .city-name { font-size: 14px; flex: 1; padding: 0 10px; }
+    .city-price { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; text-align: right; min-width: 80px; }
+    .city-growth { font-size: 12px; font-weight: 500; text-align: right; min-width: 50px; }
+    .city-growth.pos { color: var(--positive); }
+    .city-growth.neg { color: var(--negative); }
+
+    /* Deals */
+    .metric-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .metric-val { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 500; }
+    .metric-chg { font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 6px; }
+    .metric-chg.pos { background: #E6F4EC; color: var(--positive); }
+    .metric-chg.neg { background: #FAE8E3; color: var(--negative); }
+
+    /* Notice banner */
+    .notice {
+      background: #FFF8EC;
+      border: 1px solid #E8D5A0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #7A6020;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .section-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin: 16px 0 8px;
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+// ── DATA ────────────────────────────────────────────────────────────────
+const MONTHS = ['Май 25','Июн 25','Июл 25','Авг 25','Сен 25','Окт 25','Ноя 25','Дек 25','Янв 26','Фев 26','Мар 26','Апр 26','Май 26'];
+
+const DATA = {
+  new: {
+    label: 'Новостройки',
+    color: '#C0603A',
+    bgLight: '#F5E8E2',
+    prices: [548000,552000,557000,561000,565000,570000,574000,578000,583000,588000,594000,599000,605000],
+    momPct: [0.7,0.7,0.9,0.7,0.7,0.9,0.7,0.7,0.9,0.9,1.0,0.8,1.0],
+    yoyPct: 9.1,
+  },
+  sec: {
+    label: 'Вторичный рынок',
+    color: '#4A6FA5',
+    bgLight: '#E3EAF4',
+    prices: [412000,415000,418000,421000,424000,427000,430000,433000,437000,441000,445000,449000,453000],
+    momPct: [0.6,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.9,0.9,0.9,0.9,0.9],
+    yoyPct: 9.9,
+  },
+  rent: {
+    label: 'Аренда',
+    color: '#B08B3A',
+    bgLight: '#F5EDD8',
+    prices: [205000,207000,209000,211000,213000,215000,217000,219000,221000,223000,226000,228000,230000],
+    momPct: [0.9,1.0,1.0,1.0,0.9,0.9,0.9,0.9,0.9,0.9,1.3,0.9,0.9],
+    yoyPct: 12.2,
+  },
+};
+
+const CITIES_NEW = [
+  { name: 'Алматы',    price: 853000, growth: 11.2 },
+  { name: 'Астана',    price: 701000, growth: 9.4  },
+  { name: 'Шымкент',   price: 398000, growth: 8.7  },
+  { name: 'Актау',     price: 371000, growth: 7.2  },
+  { name: 'Атырау',    price: 368000, growth: 6.8  },
+  { name: 'Алматы обл',price: 322000, growth: 5.9  },
+  { name: 'Актобе',    price: 301000, growth: 5.1  },
+  { name: 'Усть-Камен',price: 289000, growth: 4.4  },
+  { name: 'Костанай',  price: 264000, growth: 3.8  },
+];
+
+const CITIES_SEC = [
+  { name: 'Алматы',    price: 634000, growth: 10.8 },
+  { name: 'Астана',    price: 521000, growth: 9.1  },
+  { name: 'Актау',     price: 312000, growth: 7.5  },
+  { name: 'Атырау',    price: 305000, growth: 7.1  },
+  { name: 'Шымкент',   price: 298000, growth: 8.2  },
+  { name: 'Актобе',    price: 248000, growth: 5.4  },
+  { name: 'Алматы обл',price: 241000, growth: 5.0  },
+  { name: 'Усть-Камен',price: 228000, growth: 4.1  },
+  { name: 'Костанай',  price: 208000, growth: 3.5  },
+];
+
+const DEALS = {
+  months: MONTHS,
+  counts: [8420,7890,8650,9100,9340,8870,7650,6980,7230,7880,8540,8910,9280],
+  momPct: [2.1,-6.3,9.6,5.2,2.6,-5.0,-13.8,-8.8,3.6,9.0,8.4,4.3,4.1],
+  yoyPct: [7.2,6.8,8.1,9.3,9.8,8.2,6.1,5.4,6.2,8.9,10.1,11.2,10.2],
+};
+
+const DEALS_REGIONS = {
+  top: [
+    { name: 'Алматы',  yoy: 14.2 },
+    { name: 'Астана',  yoy: 12.8 },
+    { name: 'Шымкент', yoy: 11.5 },
+  ],
+  bot: [
+    { name: 'Кызылорда', yoy: -3.1 },
+    { name: 'Жезказган', yoy: -1.8 },
+    { name: 'Петропавл.', yoy: -0.9 },
+  ],
+};
+
+// ── HELPERS ──────────────────────────────────────────────────────────────
+const fmt = n => n >= 1000000
+  ? (n/1000000).toFixed(2) + ' млн'
+  : n.toLocaleString('ru-RU') + ' ₸';
+
+const fmtShort = n => (n/1000).toFixed(0) + 'K';
+
+const ChgBadge = ({ v, label }) => (
+  <span>
+    <span className={'badge ' + (v >= 0 ? 'pos' : 'neg')}>
+      {v >= 0 ? '▲' : '▼'} {Math.abs(v).toFixed(1)}%
+    </span>
+    {label && <span className="badge-label"> {label}</span>}
+  </span>
+);
+
+// ── CHART ────────────────────────────────────────────────────────────────
+function LineChart({ labels, datasets, yTickFmt }) {
+  const ref = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    if (chartRef.current) { chartRef.current.destroy(); }
+    chartRef.current = new Chart(ref.current, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: datasets.length > 1, labels: { font: { family: 'Inter', size: 11 }, boxWidth: 10, padding: 10 } }, tooltip: { callbacks: { label: ctx => ' ' + (yTickFmt ? yTickFmt(ctx.raw) : ctx.raw) } } },
+        scales: {
+          x: { ticks: { font: { family: 'Inter', size: 10 }, color: '#9A8F8A', maxRotation: 0 }, grid: { display: false } },
+          y: { ticks: { font: { family: 'JetBrains Mono', size: 10 }, color: '#9A8F8A', callback: yTickFmt || (v => v) }, grid: { color: 'rgba(0,0,0,0.05)' } },
+        },
+      },
+    });
+    return () => chartRef.current && chartRef.current.destroy();
+  }, [labels, datasets]);
+
+  return <div className="chart-wrap"><canvas ref={ref} /></div>;
+}
+
+// ── TAB: MARKET ──────────────────────────────────────────────────────────
+function TabMarket() {
+  const [seg, setSeg] = useState('new');
+  const d = DATA[seg];
+  const latest = d.prices[d.prices.length - 1];
+  const mom = d.momPct[d.momPct.length - 1];
+
+  const pillCls = s => 'seg-pill' + (seg === s ? ' active-' + s : '');
+
+  const chartDatasets = [{
+    label: d.label,
+    data: d.prices,
+    borderColor: d.color,
+    backgroundColor: d.color + '22',
+    fill: true,
+    tension: 0.35,
+    pointRadius: 0,
+    borderWidth: 2,
+  }];
+
+  return (
+    <div>
+      <div className="seg-pills">
+        <button className={pillCls('new')} onClick={() => setSeg('new')}>Новостройки</button>
+        <button className={pillCls('sec')} onClick={() => setSeg('sec')}>Вторичка</button>
+        <button className={pillCls('rent')} onClick={() => setSeg('rent')}>Аренда</button>
+      </div>
+
+      <div className="ticker-card">
+        <div className="ticker-label">Цена за м² · май 2026</div>
+        <div className={'ticker-price clr-' + seg}>{fmt(latest)}</div>
+        <div className="ticker-badges">
+          <ChgBadge v={mom} label="за месяц" />
+          <ChgBadge v={d.yoyPct} label="за год" />
+        </div>
+      </div>
+
+      <div className="chart-card">
+        <div className="chart-title">Динамика цен, ₸/м²</div>
+        <LineChart labels={MONTHS} datasets={chartDatasets} yTickFmt={fmtShort} />
+      </div>
+
+      <div className="chart-title" style={{marginBottom:8, marginTop:4, fontSize:11, color:'var(--text-secondary)', textTransform:'uppercase', letterSpacing:'0.04em'}}>Сравнение сегментов</div>
+      <div className="compare-card">
+        {Object.entries(DATA).map(([key, s]) => (
+          <div className="compare-row" key={key}>
+            <div className="compare-seg">
+              <div className="seg-dot" style={{background: s.color}} />
+              <span className="seg-name">{s.label}</span>
+            </div>
+            <div style={{display:'flex', alignItems:'center', gap:12}}>
+              <span className="compare-val">{fmtShort(s.prices[s.prices.length-1])}₸</span>
+              <span className={'compare-chg ' + (s.yoyPct >= 0 ? 'pos' : 'neg')}>
+                {s.yoyPct >= 0 ? '+' : ''}{s.yoyPct}% г/г
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── TAB: CITIES ──────────────────────────────────────────────────────────
+function TabCities() {
+  const [seg, setSeg] = useState('new');
+  const cities = seg === 'new' ? CITIES_NEW : CITIES_SEC;
+
+  return (
+    <div>
+      <div className="seg-pills">
+        <button className={'seg-pill' + (seg === 'new' ? ' active-new' : '')} onClick={() => setSeg('new')}>Новостройки</button>
+        <button className={'seg-pill' + (seg === 'sec' ? ' active-sec' : '')} onClick={() => setSeg('sec')}>Вторичка</button>
+      </div>
+
+      <div className="compare-card">
+        <div style={{display:'flex', justifyContent:'space-between', paddingBottom:8, borderBottom:'1px solid var(--border)', marginBottom:2}}>
+          <span style={{fontSize:11, color:'var(--text-secondary)', textTransform:'uppercase', letterSpacing:'0.05em'}}>Город</span>
+          <span style={{fontSize:11, color:'var(--text-secondary)', textTransform:'uppercase', letterSpacing:'0.05em'}}>₸/м² &nbsp;&nbsp; г/г</span>
+        </div>
+        {cities.map((c, i) => (
+          <div className="city-row" key={c.name}>
+            <span className="city-rank">{i+1}</span>
+            <span className="city-name">{c.name}</span>
+            <span className="city-price">{fmtShort(c.price)}₸</span>
+            <span className={'city-growth ' + (c.growth >= 0 ? 'pos' : 'neg')}>
+              {c.growth >= 0 ? '+' : ''}{c.growth}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── TAB: DEALS ───────────────────────────────────────────────────────────
+function TabDeals() {
+  const last = DEALS.counts.length - 1;
+  const momNow = DEALS.momPct[last];
+  const yoyNow = DEALS.yoyPct[last];
+
+  const chartDatasets = [{
+    label: 'Сделки',
+    data: DEALS.counts,
+    borderColor: '#6B6460',
+    backgroundColor: 'rgba(107,100,96,0.12)',
+    fill: true,
+    tension: 0.35,
+    pointRadius: 0,
+    borderWidth: 2,
+  }];
+
+  return (
+    <div>
+      <div style={{display:'flex', gap:10, marginBottom:12}}>
+        <div className="metric-card" style={{flex:1}}>
+          <div>
+            <div className="metric-label">Сделок · май 2026</div>
+            <div className="metric-val">{DEALS.counts[last].toLocaleString('ru-RU')}</div>
+          </div>
+          <span className={'metric-chg ' + (momNow >= 0 ? 'pos' : 'neg')}>
+            {momNow >= 0 ? '+' : ''}{momNow}%<br/><span style={{fontSize:10}}>м/м</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="chart-card">
+        <div className="chart-title">Сделок в месяц</div>
+        <LineChart labels={MONTHS} datasets={chartDatasets} yTickFmt={v => v.toLocaleString('ru-RU')} />
+      </div>
+
+      <div className="section-heading">Рост г/г по регионам</div>
+      <div className="compare-card">
+        <div style={{fontSize:11, color:'var(--positive)', fontWeight:600, marginBottom:4, textTransform:'uppercase', letterSpacing:'0.04em'}}>↑ Лидеры роста</div>
+        {DEALS_REGIONS.top.map(r => (
+          <div className="compare-row" key={r.name}>
+            <span className="seg-name">{r.name}</span>
+            <span className="compare-chg pos">+{r.yoy}%</span>
+          </div>
+        ))}
+      </div>
+      <div className="compare-card" style={{marginTop:10}}>
+        <div style={{fontSize:11, color:'var(--negative)', fontWeight:600, marginBottom:4, textTransform:'uppercase', letterSpacing:'0.04em'}}>↓ Падение спроса</div>
+        {DEALS_REGIONS.bot.map(r => (
+          <div className="compare-row" key={r.name}>
+            <span className="seg-name">{r.name}</span>
+            <span className="compare-chg neg">{r.yoy}%</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="notice" style={{marginTop:12}}>
+        ℹ️ Данные актуальны на май 2026. Автоматическое обновление недоступно — stat.gov.kz не предоставляет открытый API. Для обновления данных обратитесь к Claude.
+      </div>
+    </div>
+  );
+}
+
+// ── APP ───────────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState('market');
+
+  return (
+    <div>
+      <header className="app-header">
+        <h1>KZ Realty</h1>
+        <div className="subtitle">Цены на жильё · Казахстан · БНС АСПиР РК</div>
+      </header>
+
+      <nav className="tabs">
+        <button className={'tab-btn' + (tab === 'market' ? ' active' : '')} onClick={() => setTab('market')}>Рынок</button>
+        <button className={'tab-btn' + (tab === 'cities' ? ' active' : '')} onClick={() => setTab('cities')}>Города</button>
+        <button className={'tab-btn' + (tab === 'deals'  ? ' active' : '')} onClick={() => setTab('deals')}>Сделки</button>
+      </nav>
+
+      <main className="main">
+        {tab === 'market' && <TabMarket />}
+        {tab === 'cities' && <TabCities />}
+        {tab === 'deals'  && <TabDeals />}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
